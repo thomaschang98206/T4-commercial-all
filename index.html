@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>臺南市工商業家數（C_CNT）｜最小統計區／六邊形切換</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <style>
-  html, body, #map { height: 100%; margin: 0; }
-  .mode-toggle { position:absolute; top:12px; left:12px; z-index:1000; background:#fff; border-radius:10px; box-shadow:0 6px 16px rgba(0,0,0,.2); overflow:hidden; font:14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans TC',sans-serif; }
-  .mode-toggle button { border:none; padding:10px 12px; background:#f5f7fb; cursor:pointer; }
-  .mode-toggle button.active { background:#111827; color:#fff; }
-  .legend { position: absolute; bottom: 14px; right: 14px; background: rgba(255,255,255,.94); padding: 10px 12px; border-radius: 8px; box-shadow: 0 3px 10px rgba(0,0,0,.2); font: 13px/1.4 system-ui, -apple-system, Segoe UI, Roboto, 'Noto Sans TC', sans-serif; }
-  .legend .row { display:flex; align-items:center; gap:8px; margin:3px 0; }
-  .swatch { width:18px; height:12px; border-radius:3px; border:1px solid rgba(0,0,0,.2); }
-  .legend h4 { margin:0 0 6px; font-size:13px; }
-  .tip { background:rgba(0,0,0,.75); color:#fff; padding:6px 8px; border-radius:6px; font-size:12px; pointer-events:none; }
+  html,body,#map{height:100%;margin:0;}
+  .mode-toggle{position:absolute;top:12px;left:12px;z-index:1000;background:#fff;border-radius:10px;box-shadow:0 6px 16px rgba(0,0,0,.2);overflow:hidden;font:14px/1.2 system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans TC',sans-serif;}
+  .mode-toggle button{border:none;padding:10px 12px;background:#f5f7fb;cursor:pointer;}
+  .mode-toggle button.active{background:#111827;color:#fff;}
+  .legend{position:absolute;bottom:14px;right:14px;background:rgba(255,255,255,.94);padding:10px 12px;border-radius:8px;box-shadow:0 3px 10px rgba(0,0,0,.2);font:13px/1.4 system-ui,-apple-system,Segoe UI,Roboto,'Noto Sans TC',sans-serif;}
+  .legend .row{display:flex;align-items:center;gap:8px;margin:3px 0;}
+  .swatch{width:18px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.2);display:inline-block;}
+  .legend h4{margin:0 0 6px;font-size:13px;}
+  .legend .siteSwatch{width:18px;height:12px;border:2px dashed #111827;background:transparent;display:inline-block;}
+  .tip{background:rgba(0,0,0,.75);color:#fff;padding:6px 8px;border-radius:6px;font-size:12px;pointer-events:none;}
 </style>
 </head>
 <body>
@@ -32,9 +32,16 @@ const SITE = {"type": "FeatureCollection", "features": [{"type": "Feature", "pro
 const BREAKS = [0, 3, 6, 9, 12, 15, 40, 80, 220];
 const PALETTE = ["#fde8e8", "#fbd0cf", "#f9b8b6", "#f79f9d", "#f48883", "#ef6f5c", "#dc4a3d", "#a3141d"];
 
-const map = L.map('map', { center:[23.01,120.22], zoom:13, minZoom:11, maxZoom:19 });
+const map = L.map('map', {center:[23.01,120.22], zoom:13, minZoom:11, maxZoom:19});
+
+// Custom panes (SITE on top)
+map.createPane('basePane'); map.getPane('basePane').style.zIndex = 200;
+map.createPane('polyPane'); map.getPane('polyPane').style.zIndex = 400;
+map.createPane('hexPane');  map.getPane('hexPane').style.zIndex = 401;
+map.createPane('sitePane'); map.getPane('sitePane').style.zIndex = 650;
+
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
-  attribution: '&copy; Esri', maxZoom: 19
+  attribution: '&copy; Esri', maxZoom: 19, pane:'basePane'
 }).addTo(map);
 
 function colorByBreaks(v){
@@ -43,20 +50,22 @@ function colorByBreaks(v){
 }
 
 const polyLayer = L.geoJSON(POLYS, {
-  style: f => ({ fillColor: colorByBreaks(f.properties.C_CNT), color: '#ffffff', weight: 0.3, fillOpacity: 0.85 }),
+  pane:'polyPane',
+  style: f => ({ fillColor: colorByBreaks(f.properties.C_CNT), color:'#ffffff', weight:0.3, fillOpacity:0.85 }),
   onEachFeature: (feat, layer) => {
-    layer.bindTooltip(() => { const v=feat.properties.C_CNT; return `<div class="tip"><b>最小統計區</b><br/>C_CNT：${v}</div>`; }, {sticky:true});
+    layer.bindTooltip(() => '<div class="tip"><b>最小統計區</b><br/>C_CNT：'+feat.properties.C_CNT+'</div>', {sticky:true});
   }
 });
 
 const hexLayer = L.geoJSON(HEXES, {
-  style: f => ({ fillColor: colorByBreaks(f.properties.value), color: '#ffffff', weight: 0.2, fillOpacity: 0.85 }),
+  pane:'hexPane',
+  style: f => ({ fillColor: colorByBreaks(f.properties.value), color:'#ffffff', weight:0.2, fillOpacity:0.85 }),
   onEachFeature: (feat, layer) => {
-    layer.bindTooltip(() => { const v=feat.properties.value; return `<div class="tip"><b>六邊形（邊長100m）</b><br/>C_CNT 加權：${v}</div>`; }, {sticky:true});
+    layer.bindTooltip(() => '<div class="tip"><b>六邊形（邊長100m）</b><br/>C_CNT 加權：'+feat.properties.value+'</div>', {sticky:true});
   }
 });
 
-const siteLayer = L.geoJSON(SITE, { style: { color:'#111827', weight:2, fill:false, dashArray:'6 4' } }).addTo(map);
+const siteLayer = L.geoJSON(SITE, { pane:'sitePane', style: { color:'#111827', weight:3, fill:false, dashArray:'6 4' } }).addTo(map);
 
 polyLayer.addTo(map);
 map.fitBounds(polyLayer.getBounds().pad(0.05));
@@ -64,10 +73,12 @@ map.fitBounds(polyLayer.getBounds().pad(0.05));
 const legend = L.control({position:'bottomright'});
 legend.onAdd = function(){
   const div = L.DomUtil.create('div','legend');
-  div.innerHTML = '<h4>臺南市工商家數（C_CNT）</h4>' + BREAKS.slice(0,-1).map((b,i)=>{ const lo=BREAKS[i], hi=BREAKS[i+1]; return `<div class="row"><span class="swatch" style="background:${PALETTE[i]}"></span><span>${lo} - ${hi}</span></div>`; }).join('');
-  return div;
-};
-legend.addTo(map);
+  let html = '<h4>臺南市工商家數（C_CNT）</h4>';
+  for(let i=0;i<BREAKS.length-1;i++){ const lo=BREAKS[i], hi=BREAKS[i+1]; html += '<div class="row"><span class="swatch" style="background:'+PALETTE[i]+'"></span><span>'+lo+' - '+hi+'</span></div>'; }
+  html += '<hr style="border:none;border-top:1px solid rgba(0,0,0,.15);margin:6px 0;" />';
+  html += '<div class="row"><span class="siteSwatch"></span><span>SITE</span></div>';
+  div.innerHTML = html; return div;
+}; legend.addTo(map);
 
 const btnPoly = document.getElementById('btnPoly');
 const btnHex = document.getElementById('btnHex');
@@ -83,6 +94,7 @@ function setMode(mode){
     btnHex.classList.add('active'); btnPoly.classList.remove('active');
     map.fitBounds(hexLayer.getBounds().pad(0.05));
   }
+  siteLayer.bringToFront(); // keep SITE above
 }
 btnPoly.onclick = () => setMode('poly');
 btnHex.onclick = () => setMode('hex');
